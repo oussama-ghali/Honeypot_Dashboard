@@ -1,0 +1,9 @@
+/opt/cowrie/var/log/cowrie/cowrie.json
+/tmp/geolocation_cache.json
+*.log
+*.json
+__pycache__/
+venv/
+.env
+.vscode/
+.DS_Store

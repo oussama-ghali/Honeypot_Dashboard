@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>🍯 Honeypot Dashboard</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0d1117; color: #c9d1d9; font-family: monospace; padding: 20px; }
+    h1 { color: #f0883e; margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px; }
+    .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 20px; }
+    .card h3 { color: #8b949e; font-size: 12px; margin-bottom: 8px; }
+    .card .num { font-size: 32px; font-weight: bold; }
+    .red { color: #f85149; }
+    .green { color: #3fb950; }
+    .orange { color: #f0883e; }
+    .blue { color: #58a6ff; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; }
+    th { color: #8b949e; font-size: 11px; text-align: left; padding: 8px; border-bottom: 1px solid #30363d; }
+    td { padding: 8px; border-bottom: 1px solid #21262d; font-size: 12px; }
+    tr:hover { background: #21262d; }
+    .feed { height: 300px; overflow-y: auto; }
+    .event { padding: 6px 0; border-bottom: 1px solid #21262d; font-size: 11px; }
+    .event.success { color: #f85149; }
+    .event.failed { color: #8b949e; }
+    .event.command { color: #3fb950; }
+    .event.connect { color: #58a6ff; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; margin-right: 6px; }
+    .badge.red { background: #3d1a1a; color: #f85149; }
+    .badge.green { background: #1a3d1a; color: #3fb950; }
+    .badge.blue { background: #1a2a3d; color: #58a6ff; }
+    .badge.orange { background: #3d2a1a; color: #f0883e; }
+    h2 { color: #f0883e; margin-bottom: 12px; font-size: 14px; }
+    .refresh { color: #8b949e; font-size: 11px; float: right; }
+    #mapContainer { width: 100%; height: 500px; border-radius: 8px; border: 1px solid #30363d; margin-bottom: 20px; }
+    .map-card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 20px; }
+    .map-legend { margin-top: 15px; font-size: 11px; }
+    .legend-item { display: flex; align-items: center; margin: 5px 0; }
+    .legend-color { width: 15px; height: 15px; border-radius: 50%; margin-right: 8px; }
+  </style>
+</head>
+<body>
+  <h1>🍯 Honeypot Live Dashboard <span class="refresh" id="lastUpdate"></span></h1>
+
+  <div class="grid">
+    <div class="card">
+      <h3>TOTAL CONNECTIONS</h3>
+      <div class="num blue" id="totalConn">-</div>
+    </div>
+    <div class="card">
+      <h3>FAILED LOGINS</h3>
+      <div class="num orange" id="totalFailed">-</div>
+    </div>
+    <div class="card">
+      <h3>SUCCESSFUL LOGINS</h3>
+      <div class="num red" id="totalSuccess">-</div>
+    </div>
+    <div class="card">
+      <h3>COMMANDS EXECUTED</h3>
+      <div class="num green" id="totalCmds">-</div>
+    </div>
+  </div>
+
+  <!-- World Map with Attack Locations -->
+  <div class="map-card">
+    <h2>🌍 Attack Locations Map</h2>
+    <div id="mapContainer"></div>
+    <div class="map-legend">
+      <div style="color: #8b949e; margin-bottom: 10px;">Circle size = Number of attacks from this location</div>
+      <div class="legend-item">
+        <div class="legend-color" style="background: #f85149;"></div>
+        <span>High Activity (&gt;10 attempts)</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-color" style="background: #f0883e;"></div>
+        <span>Medium Activity (5-10 attempts)</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-color" style="background: #58a6ff;"></div>
+        <span>Low Activity (&lt;5 attempts)</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>🌍 Top Attacker IPs</h2>
+      <table>
+        <tr><th>IP</th><th>Attempts</th><th>Location</th></tr>
+        <tbody id="topIPs"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>🔑 Top Passwords Tried</h2>
+      <table>
+        <tr><th>Password</th><th>Count</th></tr>
+        <tbody id="topPasswords"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>👤 Top Usernames Tried</h2>
+      <table>
+        <tr><th>Username</th><th>Count</th></tr>
+        <tbody id="topUsers"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>💻 Top Commands</h2>
+      <table>
+        <tr><th>Command</th><th>Count</th></tr>
+        <tbody id="topCommands"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📡 Live Event Feed</h2>
+    <div class="feed" id="feed"></div>
+  </div>
+
+  <script>
+    let map;
+
+    function initMap() {
+      if (map) {
+        map.remove();
+      }
+      map = L.map('mapContainer').setView([20, 0], 2);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 18
+      }).addTo(map);
+    }
+
+    function addMarkersToMap(geoData) {
+      geoData.forEach(item => {
+        if (item.lat && item.lon) {
+          // Determine color and size based on attack count
+          let color, radius;
+          if (item.count > 10) {
+            color = '#f85149'; // Red - High activity
+            radius = Math.min(25 + (item.count * 2), 50);
+          } else if (item.count >= 5) {
+            color = '#f0883e'; // Orange - Medium activity
+            radius = Math.min(15 + (item.count * 1.5), 35);
+          } else {
+            color = '#58a6ff'; // Blue - Low activity
+            radius = Math.min(10 + (item.count * 1), 25);
+          }
+
+          const circle = L.circleMarker([item.lat, item.lon], {
+            radius: radius,
+            fillColor: color,
+            color: color,
+            weight: 2,
+            opacity: 0.8,
+            fillOpacity: 0.7
+          }).addTo(map);
+
+          // Popup on click
+          const popupContent = `
+            <div style="color: #c9d1d9; font-size: 12px; font-family: monospace;">
+              <strong>${item.ip}</strong><br>
+              ${item.city}, ${item.country}<br>
+              <span style="color: #f85149;">Attempts: ${item.count}</span>
+            </div>
+          `;
+          circle.bindPopup(popupContent);
+        }
+      });
+    }
+
+    async function fetchStats() {
+      const res = await fetch('/api/stats');
+      const d = await res.json();
+
+      document.getElementById('totalConn').textContent    = d.total_connections;
+      document.getElementById('totalFailed').textContent  = d.total_failed;
+      document.getElementById('totalSuccess').textContent = d.total_success;
+      document.getElementById('totalCmds').textContent    = d.total_commands;
+      document.getElementById('lastUpdate').textContent   = 'Updated: ' + new Date().toLocaleTimeString();
+
+      // Initialize map on first load
+      if (!map) {
+        initMap();
+      }
+
+      // Add geolocation markers to map
+      if (d.top_ips_with_geo && d.top_ips_with_geo.length > 0) {
+        // Clear existing markers
+        map.eachLayer(layer => {
+          if (layer instanceof L.CircleMarker) {
+            map.removeLayer(layer);
+          }
+        });
+        addMarkersToMap(d.top_ips_with_geo);
+      }
+
+      // Top IPs with location
+      document.getElementById('topIPs').innerHTML = d.top_ips_with_geo
+        .map(item => {
+          const location = item.city ? `${item.city}, ${item.country}` : item.country;
+          return `<tr><td>${item.ip}</td><td class="orange">${item.count}</td><td style="font-size: 11px; color: #8b949e;">${location}</td></tr>`;
+        }).join('');
+
+      // Top Passwords
+      document.getElementById('topPasswords').innerHTML = d.top_passwords
+        .map(([p, count]) => `<tr><td>${p || '(empty)'}</td><td class="red">${count}</td></tr>`).join('');
+
+      // Top Users
+      document.getElementById('topUsers').innerHTML = d.top_users
+        .map(([u, count]) => `<tr><td>${u || '(empty)'}</td><td class="blue">${count}</td></tr>`).join('');
+
+      // Top Commands
+      document.getElementById('topCommands').innerHTML = d.top_commands
+        .map(([c, count]) => `<tr><td>${(c||'').substring(0,40)}</td><td class="green">${count}</td></tr>`).join('');
+
+      // Live feed
+      const feed = document.getElementById('feed');
+      feed.innerHTML = d.recent.map(e => {
+        const ts   = (e.timestamp||'').substring(11,19);
+        const ip   = e.src_ip || '';
+        const eid  = e.eventid || '';
+        if (eid === 'cowrie.session.connect')
+          return `<div class="event connect"><span class="badge blue">CONNECT</span>${ts} — ${ip}</div>`;
+        if (eid === 'cowrie.login.failed')
+          return `<div class="event failed"><span class="badge orange">FAIL</span>${ts} — ${ip} tried ${e.username}/${e.password}</div>`;
+        if (eid === 'cowrie.login.success')
+          return `<div class="event success"><span class="badge red">SUCCESS</span>${ts} — ${ip} logged in as ${e.username}/${e.password}</div>`;
+        if (eid === 'cowrie.command.input')
+          return `<div class="event command"><span class="badge green">CMD</span>${ts} — ${ip}: ${e.input}</div>`;
+        return '';
+      }).join('');
+    }
+
+    fetchStats();
+    setInterval(fetchStats, 5000); // refresh every 5 seconds
+
+    // Resize map when window resizes
+    window.addEventListener('resize', () => {
+      if (map) map.invalidateSize();
+    });
+  </script>
+</body>
+</html>
