@@ -33,11 +33,3 @@ python app.py
 
 4. Open `http://127.0.0.1:8080` in your browser (adjust host/port in `config.py`).
 
-Notes
-- Data input: adapt `app.py` to consume Cowrie logs, a file export, or another telemetry source — the backend expects aggregated JSON with IP addresses and counts.
-- Geolocation: configure a paid API or API key for production. Keep caching enabled to avoid rate limits.
-- Security: run honeypots and dashboards in isolated/test networks; do not expose sensitive admin endpoints.
-
-Want it rewritten differently?
-- I can make this even shorter (one-paragraph), add architecture diagrams, or provide a deployment guide — tell me which style you prefer.
-
