@@ -33,3 +33,24 @@ python app.py
 
 4. Open `http://127.0.0.1:8080` in your browser (adjust host/port in `config.py`).
 
+Screenshots
+-------
+
+Below are sample screenshots of the dashboard UI and its features.
+
+![Overview screenshot](screenshot-overview.png)
+
+**Overview:** Dashboard landing page with summaries and quick stats.
+
+![Map screenshot](screenshot-map.png)
+
+**Map:** Interactive Leaflet map showing attack source locations.
+
+![Top IPs screenshot](screenshot-ips.png)
+
+**Top IPs:** Table listing top attacking IPs and counts.
+
+![Stats screenshot](screenshot-stats.png)
+
+**Stats:** Time-series or aggregated statistics view.
+
